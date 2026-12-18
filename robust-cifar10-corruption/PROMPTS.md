@@ -8,7 +8,7 @@
 
 This document records the main development questions, technical directions, and decisions that shaped the project. The entries below are **representative summaries of the prompts and decisions**, not verbatim quotations of every interaction.
 
-Nigel defined the project objective, selected the research direction, made the documented experimental-scope decisions, ran the experiments, reviewed the outputs, and used follow-up questions to refine the implementation and analysis. Claude provided guidance, technical explanations, implementation suggestions, and assistance with model and evaluation design. The final experiments and reported results are those produced by the project runs.
+Author defined the project objective, selected the research direction, made the documented experimental-scope decisions, ran the experiments, reviewed the outputs, and used follow-up questions to refine the implementation and analysis. Claude provided guidance, technical explanations, implementation suggestions, and assistance with model and evaluation design. The final experiments and reported results are those produced by the project runs.
 
 ## Development prompts and decisions
 
