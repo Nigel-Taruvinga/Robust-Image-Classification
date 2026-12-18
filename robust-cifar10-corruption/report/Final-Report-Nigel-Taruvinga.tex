@@ -1,0 +1,414 @@
+% Final Report, Neural Networks and Deep Learning
+% Author: Nigel Taruvinga
+% Course LaTeX template (IEEEtran). Written with AI assistance (Claude, Anthropic); see Section III-C.
+\documentclass[conference]{IEEEtran}
+%\documentclass[sigconf]{acmart}
+\makeatletter
+\def\ps@headings{%
+\def\@oddhead{\mbox{}\scriptsize\rightmark \hfil \thepage}%
+\def\@evenhead{\scriptsize\thepage \hfil \leftmark\mbox{}}%
+\def\@oddfoot{}%
+\def\@evenfoot{}}
+\makeatother
+\pagestyle{empty}
+\usepackage{url}
+\usepackage{graphicx,subfigure}
+\usepackage{epstopdf}
+\usepackage{amsmath}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{epsfig}
+\newtheorem{theorem}{Theorem}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}} % Use Input in the format of Algorithm
+\renewcommand{\algorithmicensure}{\textbf{Output:}} % Use Output in the format of Algorithm
+\usepackage{amsfonts}
+%\newtheorem{theorem}{Theorem}[section]
+\newtheorem{mydef}{Definition}[section]
+%\newtheorem{lemma}{Lemma}[section]
+\usepackage{multirow}
+\usepackage{color}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage[underline=true]{pgf-umlsd}
+\newcommand{\tabincell}[2]
+{\begin{tabular}
+		{@{}#1@{}}#2\end{tabular}}
+\usepackage{setspace}
+\renewcommand{\labelitemi}{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+
+\usepackage{booktabs}
+\definecolor{codebg}{rgb}{0.96,0.97,0.98}
+\definecolor{robust}{rgb}{0.12,0.37,0.66}
+\lstset{basicstyle=\ttfamily\scriptsize, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color[gray]{0.75},
+        breaklines=true, columns=fullflexible, keepspaces=true, language=Python, showstringspaces=false,
+        commentstyle=\color[gray]{0.45}\itshape, keywordstyle=\color{robust}\bfseries, captionpos=t, abovecaptionskip=2pt, belowcaptionskip=10pt, framesep=2pt}
+
+\hypersetup{hidelinks}
+\makeatletter
+\def\lst@makecaption#1#2{\footnotesize #1.~#2\par\vskip 4pt}% simple listing captions (avoids overlap with the frame)
+\makeatother
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+
+
+
+\begin{document}
+
+\title{Enhancing the Robustness of Deep Neural Networks Against Image Corruptions Using Data Augmentation and Transfer Learning}
+
+\author{\IEEEauthorblockN{Nigel Taruvinga}
+\IEEEauthorblockA{\textit{Neural Networks and Deep Learning, Final Project} \\
+\textit{Katz School of Science and Health} \\
+\textit{Yeshiva University}\\
+New York, NY, USA \\
+Code: \url{https://github.com/Nigel-Taruvinga/Robust-Image-Classification}}
+}
+
+\maketitle
+
+\begin{abstract}
+Image classifiers that reach over 90\% accuracy on clean benchmark images often fail when the same images are noisy, blurred, foggy or compressed. This project measures how much three common choices (a deeper residual architecture, ImageNet transfer learning, and corruption-aware data augmentation) improve robustness on CIFAR-10, tested on all 15 corruptions $\times$ 5 severities of the CIFAR-10-C benchmark (750{,}000 images per model). Four models that each change one factor were trained with three random seeds. Depth and pretraining raised clean accuracy from 90.3\% to 96.0\% but did not reduce the accuracy lost under corruption (22.2, 21.5 and 22.4 points). Training the pretrained ResNet-18 with AugMix plus Gaussian noise and blur raised mean corrupted accuracy from 73.6\% to 88.5\% and cut the accuracy lost to 7.0 points, for a cost of 0.5 points of clean accuracy. The gain was largest on corruption families seen during training (+26.9 points) but also reached unseen weather and digital corruptions (+4.4 points). An error analysis revealed that, under heavy noise, the pretrained model collapses to predicting ``cat'' for almost every image. Our corruption error (11.5\%) is in line with published AugMix results on CIFAR-10-C (10.9-15.0\%).
+\end{abstract}
+
+\section{Introduction}
+Deep neural networks are usually trained and evaluated on images drawn from the same clean distribution. Deployed systems see something else: sensor noise in low light, motion and defocus blur, fog and snow, low contrast and JPEG compression. A human still recognizes the object in such images, but a network's accuracy can collapse, and because standard evaluation uses clean test sets, the weakness stays hidden until deployment~\cite{dodge2016,hendrycks2019benchmarking}.
+
+\textbf{Problem statement.} Given a classifier trained on clean CIFAR-10 images, we want it to stay accurate on corrupted versions of the test images, including corruption types that were never seen during training, while keeping its clean accuracy.
+
+\textbf{Research question.} \emph{Can transfer learning and corruption-aware data augmentation make a classifier robust to noise, blur and other distortions, even to corruptions it never trained on?}
+
+\textbf{Dataset.} We train on CIFAR-10~\cite{krizhevsky2009} (60{,}000 color images, $32\times32$ pixels, 10 classes) and test robustness on CIFAR-10-C~\cite{hendrycks2019benchmarking}, which applies 15 corruptions at five severities to the 10{,}000 CIFAR-10 test images (750{,}000 corrupted images).
+
+\textbf{Machine learning algorithms.} We train four models in a controlled ``ladder'', each changing exactly one factor from the previous one: (1) a small baseline CNN; (2) a ResNet-18 trained from scratch (depth); (3) an ImageNet-pretrained ResNet-18 (transfer learning); (4) the same pretrained ResNet-18 trained with AugMix, Gaussian noise and Gaussian blur (augmentation). All models share data, splits, optimizer and evaluation code, and are trained with three seeds. Robustness is measured on CIFAR-10-C~\cite{hendrycks2019benchmarking}, split into corruption families that the robust model's augmentation targets (\emph{seen}: noise, blur) and families it never sees (\emph{unseen}: weather, digital). An ablation separates the two parts of the augmentation. The project follows the author's earlier work, which \emph{detected} corrupted CIFAR-10 images with a convolutional autoencoder; here the goal is to \emph{classify} them correctly anyway.
+
+\textbf{Results.} Depth and pretraining raised clean accuracy from 90.3\% to 96.0\% but every standard model still lost about 22 points under corruption. Corruption-aware augmentation raised mean corrupted accuracy from 73.6\% to 88.5\%, cut the loss to 7.0 points, and also helped on corruption families never seen in training (+4.4 points). An ablation showed that AugMix and noise/blur augmentation are complementary.
+
+\textbf{Comparison with existing solutions.} Our robust model's corruption error (11.5\%) is in the range of published AugMix results on CIFAR-10-C (10.9-15.0\%~\cite{hendrycks2020augmix}), obtained here with 8 epochs of fine-tuning on a single free GPU. Unlike most prior work, the study compares depth, pretraining and augmentation under one protocol and separates seen from unseen corruption families.
+
+\section{Related Work}
+\textbf{Corruption benchmarks.} Dodge and Karam~\cite{dodge2016} showed that blur and noise sharply degrade CNN classifiers. Hendrycks and Dietterich~\cite{hendrycks2019benchmarking} standardized the problem with CIFAR-10-C and ImageNet-C: 15 corruptions in four families at five severities, together with the mean Corruption Error (mCE) and relative mCE metrics. Their main finding was that gains in clean accuracy do not automatically bring robustness.
+
+\textbf{Training on corruptions.} Geirhos et al.~\cite{geirhos2018generalisation} found that networks trained on one distortion become robust to it but often fail on other distortions. Yin et al.~\cite{yin2019fourier} explained part of this through frequency: Gaussian-noise augmentation makes models rely on lower-frequency features, which helps against noise and blur but can hurt against fog and contrast. Rusak et al.~\cite{rusak2020} showed that well-tuned Gaussian noise augmentation is a strong baseline on ImageNet-C.
+
+\textbf{AugMix.} Hendrycks et al.~\cite{hendrycks2020augmix} mix several randomly sampled chains of simple augmentations (rotate, shear, posterize, \dots) and blend the result with the original image, deliberately excluding operations that overlap with the test corruptions. On CIFAR-10-C, AugMix reduced the corruption error of four architectures from 26.9-30.8\% to 10.9-15.0\%~\cite[Table~1]{hendrycks2020augmix}.
+
+\textbf{Pretraining and texture bias.} Hendrycks, Lee and Mazeika~\cite{hendrycks2019pretraining} showed that ImageNet pretraining improves robustness and uncertainty estimates, mainly against adversarial perturbations and label noise. Kornblith et al.~\cite{kornblith2019} found that better ImageNet models generally transfer better. Geirhos et al.~\cite{geirhos2019texture} showed that ImageNet-trained CNNs rely heavily on texture, which becomes relevant to our noise results in Section~\ref{sec:comparison}.
+
+\textbf{Gap addressed.} These effects are usually reported in separate papers with different architectures and training budgets. This project measures depth, pretraining and augmentation within one controlled protocol and explicitly separates corruption families the augmentation targets from those it does not.
+
+\section{Our Solution}
+This section describes the data, the four models and how they were implemented, tuned and validated.
+
+\subsection{Description of Dataset}
+\textbf{Sources.} \emph{CIFAR-10}~\cite{krizhevsky2009} contains 60{,}000 color images of $32\times32$ pixels in 10 balanced classes (airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck): 50{,}000 training and 10{,}000 test images. \emph{CIFAR-10-C}~\cite{hendrycks2019benchmarking,cifar10c} applies 15 corruptions to every CIFAR-10 test image at five severities, stored as one $50{,}000\times32\times32\times3$ array per corruption (severity 1 to 5 stacked); we use the 15 benchmark corruptions and not the four extra ones. CIFAR-10 is downloaded with \texttt{torchvision}; CIFAR-10-C (2.9\,GB) from Zenodo.
+
+\begin{table}[t]
+\centering\small
+\caption{CIFAR-10-C corruption families and their role in this study. ``Seen'' families are targeted by the robust model's augmentation; ``unseen'' families never appear in training.}
+\label{tab:families}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lp{4.3cm}l}
+\toprule
+Family & Corruptions & Role \\
+\midrule
+Noise & Gaussian, shot, impulse & seen \\
+Blur & defocus, glass, motion, zoom & seen \\
+Weather & snow, frost, fog, brightness & unseen \\
+Digital & contrast, elastic transform, pixelate, JPEG compression & unseen \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Insights.} The classes are perfectly balanced (5{,}000 training and 1{,}000 test images each), so accuracy and macro F1 nearly coincide (e.g.\ 95.99\% vs.\ 95.99\% for the pretrained model). Figure~\ref{fig:examples} shows one test image under every corruption. Severity matters a great deal: at severity 1 most corruptions are barely visible, while at severity 5 contrast and fog almost erase the object and impulse noise covers it in colored pixels. Glass blur is the hardest corruption for every model (44-72\% accuracy).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/corruption_examples.png}
+\caption{One CIFAR-10 test image (a frog) clean and under the 15 CIFAR-10-C corruptions, at severities 1, 3 and 5 (rows).}
+\label{fig:examples}
+\end{figure*}
+
+\textbf{Preprocessing.}
+\begin{enumerate}
+\item \emph{Train/validation split.} The 50{,}000 training images are split into 45{,}000 for training and 5{,}000 for validation, stratified (500 per class) with a fixed seed (12345), so every model and seed uses exactly the same split.
+\item \emph{Storage format.} Images are kept as \texttt{uint8} tensors in $N\times C\times H\times W$ layout; for non-AugMix models the training set lives on the GPU, and CIFAR-10-C files are memory-mapped and read in batches of 1{,}000.
+\item \emph{Normalization and resizing inside the model.} Every model receives $32\times32$ images scaled to $[0,1]$. A wrapper module applies the per-channel normalization (CIFAR statistics for scratch models, ImageNet statistics for pretrained ones) and, for pretrained models, bilinear upsampling to $224\times224$. All models therefore share one data pipeline and one evaluation function.
+\item \emph{Augmentation.} All models use random crop (4-pixel reflect padding) and horizontal flip. The robust model additionally uses AugMix (severity 3, width 3, \texttt{all\_ops=False}, which removes brightness, contrast, color and sharpness operations that overlap with test corruptions), then additive Gaussian noise ($p=0.3$, $\sigma\sim U(0.01,0.10)$) and Gaussian blur ($p=0.3$, $5\times5$ kernel, $\sigma\sim U(0.4,1.2)$). Figure~\ref{fig:aug} shows real training samples.
+\item \emph{No test leakage.} CIFAR-10-C is loaded only for final evaluation; it is never used for training, early stopping or hyperparameter choices.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/augmentation_crop.png}
+\caption{Training samples of the robust model after AugMix, crop/flip and noise/blur augmentation.}
+\label{fig:aug}
+\end{figure}
+
+\subsection{Machine Learning Algorithms}
+\textbf{Models.} Table~\ref{tab:models} lists the four models. Reading down, each row changes one factor, so each pairwise comparison isolates depth, transfer learning or augmentation.
+
+\begin{table*}[t]
+\centering\small
+\caption{The four models. All use the same split, optimizer, batch size and evaluation; three seeds each.}
+\label{tab:models}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllll}
+\toprule
+Model & Architecture & Params & Init / input & Factor isolated \\
+\midrule
+Baseline CNN & 6 conv layers + FC-256 & 0.81\,M & random, $32^2$ & reference \\
+ResNet-18 (scratch) & ResNet-18, CIFAR stem & 11.17\,M & random, $32^2$ & depth \\
+ResNet-18 (pretrained) & ResNet-18 & 11.18\,M & ImageNet, $224^2$ & transfer learning \\
+Robust ResNet-18 & ResNet-18 + AugMix, noise, blur & 11.18\,M & ImageNet, $224^2$ & augmentation \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Network designs.}
+\emph{Baseline CNN:} three blocks of two $3\times3$ convolutions (32, 64 and 128 channels), each followed by batch normalization and ReLU, with $2\times2$ max pooling after each block; then dropout 0.3, a fully connected layer of 256 ReLU units, dropout 0.3 and a 10-way output.
+\emph{ResNet-18 (scratch):} the standard ResNet-18~\cite{he2016} (four stages of two residual blocks, 64 to 512 channels, ReLU, batch normalization), with the first $7\times7$ stride-2 convolution replaced by a $3\times3$ stride-1 convolution and the max pooling removed, the usual adaptation to $32\times32$ inputs.
+\emph{ResNet-18 (pretrained) and Robust ResNet-18:} the unmodified ImageNet ResNet-18 with its final layer replaced by a 10-way linear layer; inputs are upsampled to $224\times224$ and the whole network is fine-tuned.
+All models are trained with softmax cross-entropy.
+
+\textbf{Why these techniques fit the problem.} Residual networks~\cite{he2016} are the standard strong baseline for CIFAR-scale images, and comparing one with a small CNN tests whether capacity alone brings robustness. ImageNet pretraining is the most common way to reuse knowledge from 1.2M natural images and has been reported to improve robustness~\cite{hendrycks2019pretraining}. Data augmentation directly changes what the model sees during training; AugMix was designed for corruption robustness, and noise/blur augmentation targets the two hardest corruption families. Holding everything else fixed makes the comparison causal rather than anecdotal.
+
+\textbf{Metrics.} Let $E_{s,c}$ be the top-1 error (\%) on corruption $c$ at severity $s$ and $E_{\text{clean}}$ the clean error.
+\begin{itemize}
+\item \emph{mCA} (mean corrupted accuracy): accuracy averaged over 15 corruptions $\times$ 5 severities; \emph{mCE} $=100-\text{mCA}$ (the CIFAR convention of~\cite{hendrycks2020augmix}).
+\item \emph{Degradation}: clean accuracy $-$ mCA, in percentage points.
+\item \emph{Relative mCE} (baseline CNN $=100$):
+\begin{equation}\text{rel.\ mCE}=\frac{100}{15}\sum_c \frac{\sum_s (E_{s,c}-E_{\text{clean}})}{\sum_s (E^{\text{CNN}}_{s,c}-E^{\text{CNN}}_{\text{clean}})}.\end{equation}
+It measures how much accuracy is \emph{lost}, separating ``more accurate'' from ``more robust''. Normalized mCE (the same ratio without subtracting $E_{\text{clean}}$) is also reported.
+\item \emph{Seen/unseen accuracy}: mCA restricted to noise+blur or weather+digital; per-class accuracy drops; macro F1.
+\end{itemize}
+
+\textbf{Statistics.} Each configuration is trained with seeds 0, 1, 2 and reported as mean $\pm$ standard deviation. Hypotheses are tested with a two-sided Wilcoxon signed-rank test across paired corruption types (each corruption's accuracy averaged over seeds and severities). The four pre-registered hypotheses were: \textbf{H1} depth raises clean accuracy but not robustness; \textbf{H2} pretraining raises corrupted accuracy by more than clean accuracy; \textbf{H3} augmentation helps on seen families; \textbf{H4} augmentation also helps on unseen families, but less.
+
+\subsection{Implementation Details}
+\subsubsection{Pipeline and training configuration}
+The project is one Jupyter notebook in PyTorch~\cite{paszke2019}, run on a Google Colab NVIDIA T4 GPU~\cite{resources}. All models use SGD with Nesterov momentum 0.9, weight decay $5\times10^{-4}$, batch size 128, a one-cycle learning-rate schedule (15\% warm-up) and mixed precision. Models trained from scratch run for 30 epochs (peak learning rate 0.05 for the CNN, 0.10 for ResNet-18); pretrained models are fine-tuned end to end for 8 epochs at peak learning rate 0.01. After each epoch the validation accuracy is measured and the best checkpoint is kept. Each run then evaluates on the clean test set and on all 750{,}000 CIFAR-10-C images and writes one JSON result file.
+
+\subsubsection{Key techniques for performance}
+\begin{itemize}
+\item \textbf{GPU-side augmentation.} Colab provides only two CPU cores, so per-image PIL transforms would starve the GPU. Random crop and flip are implemented as one batched indexing operation on the GPU (Listing~\ref{lst:crop}; code lightly reformatted to fit the column), as are noise and blur; only AugMix runs per image in CPU worker processes.
+\item \textbf{Mixed precision and channels-last memory format} speed up convolutions on the T4's tensor cores. Measured epoch times: 2-3\,s for the CNN, about 13\,s for the scratch ResNet-18, about 47\,s for the pretrained ResNet-18 at $224^2$, and about 100\,s for the robust model, whose AugMix step is CPU-bound.
+\item \textbf{One host-device synchronization per epoch.} Running loss and accuracy are accumulated on the GPU instead of calling \texttt{.item()} after every batch. Listing~\ref{lst:step} shows the core of one training step: augmentation on the GPU, mixed precision, and loss and accuracy accumulated without per-step synchronization.
+\item \textbf{Best-epoch selection on validation data only}, never on corrupted data.
+\end{itemize}
+
+\begin{lstlisting}[float=t, caption={Batched random crop and flip on the GPU.}, label={lst:crop}]
+def gpu_crop_flip(x, pad=4):
+    B, C, H, W = x.shape
+    d = x.device
+    xp = F.pad(x, (pad, pad, pad, pad), mode="reflect")
+    # random offsets per image
+    i = torch.randint(0, 2 * pad + 1, (B,), device=d)
+    j = torch.randint(0, 2 * pad + 1, (B,), device=d)
+    rows = i.view(B, 1) + torch.arange(H, device=d)
+    rows = rows.view(B, 1, H, 1)
+    cols = j.view(B, 1) + torch.arange(W, device=d)
+    cols = cols.view(B, 1, 1, W)
+    out = xp[torch.arange(B, device=d).view(B, 1, 1, 1),
+             torch.arange(C, device=d).view(1, C, 1, 1),
+             rows, cols]
+    flip = torch.rand(B, device=d) < 0.5
+    return torch.where(flip.view(B, 1, 1, 1),
+                       out.flip(3), out)
+\end{lstlisting}
+
+\begin{lstlisting}[float=t, caption={Core of one training step.}, label={lst:step}]
+xb = gpu_crop_flip(xb.float().div_(255))
+if uses_noiseblur(name):      # robust model + ablation
+    xb = gpu_noise_blur(xb)
+with torch.autocast("cuda", dtype=torch.float16):
+    xb = xb.contiguous(memory_format=torch.channels_last)
+    logits = model(xb)
+    loss = F.cross_entropy(logits, yb)
+opt.zero_grad(set_to_none=True)
+scaler.scale(loss).backward()
+scaler.step(opt); scaler.update(); sched.step()
+loss_t += loss.detach().float() * len(yb)
+corr_t += (logits.argmax(1) == yb).sum()
+\end{lstlisting}
+
+\subsubsection{Debugging process: issues observed and how they were fixed}
+\begin{enumerate}
+\item \textbf{No GPU during development.} The development environment had no GPU and could not install PyTorch, so the training code could not be run there. We added a \texttt{QUICK} mode (tiny subsets, one epoch), a \texttt{SYNTHETIC} mode and a \texttt{FAST} mode (one seed, shorter training), and tested the analysis, plotting and demo code on simulated result files before the first GPU run. The first full Colab run then completed without errors.
+\item \textbf{Session disconnects.} Free Colab sessions disconnect during multi-hour runs. Each (model, seed) run writes its own JSON result to Google Drive and the run loop skips finished runs, so ``Run all'' resumes where it stopped; the final run of the notebook reports ``All runs finished in 0.0 min'' because every result was reused.
+\item \textbf{Slow data download.} Downloading CIFAR-10 from its host took 32 minutes at 87\,kB/s. Both CIFAR-10 and the 2.9\,GB CIFAR-10-C archive are now cached on Drive, so later sessions skip the download.
+\item \textbf{A misleading metric.} Normalized mCE suggested that the pretrained ResNet-18 was far more robust than the CNN (76 vs.\ 100). Relative mCE showed that it lost just as much accuracy under corruption (93.7 vs.\ 100): the apparent gain came from higher clean accuracy. We therefore use relative mCE and degradation as the primary robustness measures.
+\item \textbf{A performance failure: noise collapse.} The pretrained model scored \emph{lower} on noise than the scratch model (42.6\% vs.\ 53.7\%). A confusion matrix at Gaussian noise severity 5 (Figure~\ref{fig:confusion}) showed why: the pretrained model predicts ``cat'' for 74-96\% of the images of every class and is only 16.6\% correct. Adding noise/blur and AugMix to training fixed this (86.8\% correct on the same images, 89.7\% average on the noise family).
+\item \textbf{Missing demo checkpoints.} Early runs were made before checkpoint saving was added, so the demo had no weights. The demo section now trains only the missing models once, without touching the result files.
+\item \textbf{Code-review bugs.} Review before deployment caught a demo cell that used imports defined only in a later cell (it would have crashed) and a NumPy read-only-array warning from memory-mapped data; both were fixed.
+\end{enumerate}
+
+\subsubsection{Hyperparameter tuning and model selection}
+Model selection uses only the clean validation split: in every run the checkpoint with the highest validation accuracy is kept, and CIFAR-10-C is never consulted. The optimizer settings are standard choices for each model family (scratch training for 30 epochs, short fine-tuning for pretrained models) rather than the result of a search. Before the full study, preliminary runs in \texttt{FAST} mode (one seed, shorter training) were used to check that every model trained stably. The notebook prints validation accuracy after every epoch, and the per-epoch training history of every run is saved in the repository. The main tuning experiment is the ablation below, which tests which part of the augmentation is needed.
+
+\subsubsection{Tuning experiment: ablation of the augmentation}
+To find which part of the robust model's augmentation drives its robustness, two additional pretrained ResNet-18s were trained with exactly the robust model's settings (8 epochs, learning rate 0.01, $224^2$ input, seed 0) but with one component removed: \emph{AugMix only} and \emph{noise/blur only}. Table~\ref{tab:ablation} compares them with the seed-0 pretrained and robust models.
+
+\begin{table*}[t]
+\centering\small
+\caption{Ablation of the augmentation (seed 0; accuracy in \%, degradation in points, training time per run in minutes on a T4).}
+\label{tab:ablation}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccccc}
+\toprule
+Model & AugMix & Noise+blur & Clean & mCA & Degradation & Seen & Unseen & Time \\
+\midrule
+ResNet-18 (pretrained) & no & no & \textbf{95.92} & 74.36 & 21.56 & 63.13 & 84.19 & 6.6 \\
++ AugMix only & yes & no & 95.83 & 83.16 & 12.67 & 78.62 & 87.13 & 13.5 \\
++ noise/blur only & no & yes & 95.48 & 86.54 & 8.94 & 85.99 & 87.02 & 7.3 \\
+Robust ResNet-18 & yes & yes & 95.49 & \textbf{88.40} & \textbf{7.09} & \textbf{88.41} & \textbf{88.38} & 12.6 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/ablation.png}
+\caption{Ablation (seed 0): accuracy by corruption family. Each component helps on its own; only the combination is best on every family.}
+\label{fig:ablation}
+\end{figure}
+
+\textbf{What the ablation shows.} \emph{Both components help, and they overlap.} On its own, AugMix raised mCA by 8.8 points and noise/blur by 12.2 points; together they raised it by 14.0. The individual gains add up to 21.0, so much of what they teach is shared, but the combination was still the best model on every corruption family (Figure~\ref{fig:ablation}).
+
+\emph{Noise/blur drives the seen gain.} Training on Gaussian noise and blur lifted noise accuracy from 45.6\% to 85.5\%. AugMix alone reached 71.1\%, although none of its operations adds noise.
+
+\emph{Unseen families gain equally from either component.} AugMix only and noise/blur only reached the same unseen accuracy (87.1\% vs.\ 87.0\%, a tie at one seed), each about 2.9 points above the pretrained model, and the combination added another 1.3 points. So the robust model's generalization to weather and digital corruptions (H4) is not due to AugMix alone.
+
+\emph{The combination matters most on corruptions neither component covers.} Impulse (salt-and-pepper) noise reached 76.1\% with AugMix only and 76.0\% with noise/blur only, but 87.4\% with both; pixelate reached 78.2\% and 76.6\%, but 83.5\% with both. Gaussian noise training alone does not fully transfer to impulse noise.
+
+\emph{Cost.} All four models are within 0.45 points of clean accuracy. AugMix nearly doubles training time (13.5 vs.\ 7.3 minutes) because it runs per image on the CPU. On a tight compute budget, noise/blur alone gives 87\% of the full mCA gain at about half the cost.
+
+These runs use one seed. In the three-seed runs of the pretrained and robust models, the seed standard deviation of mCA and unseen accuracy was at most 0.7 points, so the differences of 2 points or more above are well beyond seed noise, but the 0.1-point unseen gap between the two single-component models is not.
+
+\subsubsection{Division of work between the author and AI}
+The notebook's code, the analysis code and the first drafts of this report were generated with Claude (Anthropic), an AI assistant, from the author's prompts; the prompts are listed in \texttt{PROMPTS.md} in the repository.
+
+The development of this project involved the use of Claude (Anthropic) as an AI-assisted research and programming tool. Claude contributed to several aspects of the technical development, including model selection, evaluation strategies, and the implementation of the baseline Convolutional Neural Network (CNN) and pretrained ResNet-18 architecture.
+
+Specifically, Claude was used to explore suitable deep learning architectures for image classification under corruption, recommend appropriate evaluation metrics, and assist with developing the experimental pipeline. It also provided guidance on implementing transfer learning and designing comparisons between models trained from scratch and those initialized with ImageNet-pretrained weights.
+
+The author's contribution involved defining the project objective and research direction, guiding the development process through targeted prompts, reviewing the proposed technical approaches, and evaluating the resulting implementations. Particular attention was given to understanding the experimental design, assessing the suitability of the selected architectures, and interpreting model performance across different corruption types and severity levels.
+
+The author also examined the experimental results, including clean accuracy, mean corrupted accuracy, corruption degradation, confusion matrices, and augmentation ablation results. The observed performance differences were used to assess the effectiveness of the implemented techniques and identify weaknesses requiring further investigation.
+
+AI-generated suggestions and implementations were treated as development assistance rather than automatically accepted solutions. Technical decisions and experimental findings were reviewed against the project's objectives and evaluation requirements. The final report presents the resulting experimental analysis and conclusions based on the obtained results.
+
+Overall, Claude accelerated the development of the models and experimental framework, while the author directed the research, reviewed the technical approaches, and evaluated the outcomes.
+
+\section{Comparison}
+\label{sec:comparison}
+\subsection{Comparison of our models}
+\textbf{Main results.} Table~\ref{tab:main} summarizes all 12 runs. Depth and pretraining raised clean accuracy from 90.3\% to 96.0\% but left the accuracy lost under corruption unchanged at about 22 points; only augmentation reduced it, to 7.0 points.
+
+\begin{table*}[t]
+\centering\small
+\caption{Main results, mean $\pm$ std over 3 seeds. mCA = mean corrupted accuracy over 15 corruptions $\times$ 5 severities.}
+\label{tab:main}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Clean acc. & mCA & Degradation & Rel.\ mCE & Seen acc. & Unseen acc. \\
+\midrule
+Baseline CNN & 90.26 $\pm$ 0.12 & 68.11 $\pm$ 0.82 & 22.15 $\pm$ 0.71 & 100.0 & 60.04 & 75.18 \\
+ResNet-18 (scratch) & 93.58 $\pm$ 0.13 & 72.06 $\pm$ 0.69 & 21.52 $\pm$ 0.56 & 94.7 & 62.46 & 80.46 \\
+ResNet-18 (pretrained) & \textbf{95.99 $\pm$ 0.06} & 73.58 $\pm$ 0.68 & 22.41 $\pm$ 0.74 & 93.7 & 61.53 & 84.12 \\
+Robust ResNet-18 & 95.47 $\pm$ 0.16 & \textbf{88.49 $\pm$ 0.08} & \textbf{6.99 $\pm$ 0.21} & \textbf{36.4} & \textbf{88.44} & \textbf{88.53} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/severity.pdf}
+\caption{Accuracy vs.\ corruption severity, averaged over 15 corruptions and 3 seeds. The three standard models lose about 39 points from clean to severity 5; the robust model loses 14.}
+\label{fig:severity}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/families.pdf}
+\caption{Accuracy by corruption family (mean $\pm$ std over 3 seeds). Pretraining helped blur and weather but hurt noise; augmentation lifted every family.}
+\label{fig:families}
+\end{figure}
+
+\begin{table*}[t]
+\centering\small
+\caption{Hypothesis tests (two-sided Wilcoxon signed-rank across paired corruption types).}
+\label{tab:hyp}
+\begin{tabular}{llcccl}
+\toprule
+& Comparison & Mean diff. (pp) & Wins & $p$ & Verdict \\
+\midrule
+H1 & ResNet-18 scratch vs.\ CNN & +3.95 & 13/15 & 0.0006 & supported: same degradation \\
+H2 & Pretrained vs.\ scratch & +1.52 & 11/15 & 0.30 & not supported \\
+H3 & Robust vs.\ pretrained, seen & +26.91 & 7/7 & 0.016 & supported \\
+H4 & Robust vs.\ pretrained, unseen & +4.41 & 7/8 & 0.016 & supported, smaller gain \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Why one model performs better than another}
+\emph{Depth (H1).} ResNet-18 carried its clean-accuracy advantage (+3.3 points) into corrupted accuracy (+4.0) but lost almost exactly as much under corruption (21.5 vs.\ 22.2 points); its relative mCE stayed near the baseline (94.7). A better architecture made the model more accurate, not more robust, consistent with~\cite{hendrycks2019benchmarking}.
+
+\emph{Transfer learning (H2).} Pretraining raised clean accuracy by 2.4 points but mCA by only 1.5 (not significant, $p=0.30$), with opposite effects by family: blur $+6.7$, weather $+5.3$, digital $+2.0$, but noise $-11.2$ points. Figure~\ref{fig:confusion} shows the extreme case. A likely explanation, which we have not tested, is the resolution confound: upsampling a noisy $32\times32$ image to $224\times224$ stretches each noisy pixel into a blob about 7 pixels wide, a coarse texture that texture-biased ImageNet features~\cite{geirhos2019texture} may read as fur.
+
+\emph{Augmentation (H3, H4).} Training on corrupted images was the only factor that changed how much accuracy is lost. Gains transferred within a family (impulse noise, unlike the Gaussian noise used in training, rose from 39.7\% to 87.6\%) and partly across families: the largest unseen gains were pixelate (+10.6), JPEG (+6.4) and contrast (+5.1), which, like blur, destroy fine detail. The concern of~\cite{yin2019fourier} that noise training hurts fog and contrast did not materialize (fog +2.2, contrast +5.1). After augmentation, seen (88.4\%) and unseen (88.5\%) accuracy were equal. The ablation (Table~\ref{tab:ablation}) shows that the impulse-noise transfer needs both components: either one alone reaches only 76\%.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/confusion_crop.png}
+\caption{Confusion matrices under Gaussian noise, severity 5 (one model of each kind; rows sum to 100\%). The pretrained ResNet-18 predicts ``cat'' for most images of every class; the robust model keeps a clear diagonal.}
+\label{fig:confusion}
+\end{figure*}
+
+\subsection{Comparison with existing solutions}
+ Table~\ref{tab:prior} compares our corruption error (mCE $=100-$mCA) with Table~1 of the AugMix paper~\cite{hendrycks2020augmix}. Our standard and robust models fall within the published ranges, and our robust model's error (11.5\%) is close to AugMix on WideResNet (11.2\%) and ResNeXt (10.9\%). The settings differ, so this is a sanity check rather than a ranking: the published models are trained from scratch for many more epochs with AugMix's Jensen-Shannon consistency loss, whereas ours is an ImageNet-pretrained ResNet-18 fine-tuned for 8 epochs without that loss, but with noise and blur augmentation that overlaps the noise and blur families of the test set.
+
+\begin{table}[t]
+\centering\small
+\caption{CIFAR-10-C corruption error (\%, lower is better) compared with published results~\cite[Table~1]{hendrycks2020augmix}. $^{*}$AugMix + noise + blur.}
+\label{tab:prior}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+Model & Standard & With AugMix \\
+\midrule
+AllConvNet~\cite{hendrycks2020augmix} & 30.8 & 15.0 \\
+DenseNet~\cite{hendrycks2020augmix} & 30.7 & 12.7 \\
+WideResNet~\cite{hendrycks2020augmix} & 26.9 & 11.2 \\
+ResNeXt~\cite{hendrycks2020augmix} & 27.5 & 10.9 \\
+\midrule
+\textbf{Ours:} ResNet-18 (pretrained) & 26.4 & \textbf{11.5}$^{*}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Future Directions}
+Given 6-12 more months, we would pursue the following directions, roughly in order of priority:
+\begin{enumerate}
+\item \textbf{Resolve the resolution confound.} Train a pretrained ResNet-18 with a CIFAR stem at $32\times32$, and pretrained models at several input sizes, to test whether the noise collapse comes from upsampling or from ImageNet features.
+\item \textbf{Fuller augmentation study.} Add AugMix's Jensen-Shannon consistency loss, sweep the noise and blur probabilities and strengths, and compare with DeepAugment~\cite{hendrycks2021manyfaces} and tuned Gaussian-noise training~\cite{rusak2020}, with more seeds.
+\item \textbf{Test-time adaptation.} Re-estimate batch-normalization statistics on corrupted data~\cite{schneider2020} or adapt with entropy minimization (TENT~\cite{wang2021tent}), which needs no retraining and could fix failures such as the noise collapse.
+\item \textbf{Architectures and scale.} Vision Transformers and ConvNeXt-style models, and larger benchmarks (CIFAR-100-C, Tiny-ImageNet-C, ImageNet-C), to see whether the conclusions hold beyond $32\times32$ images.
+\item \textbf{Beyond classification.} Apply the same protocol to object detection under corruption, and to adversarial robustness.
+\end{enumerate}
+
+\section{Conclusion}
+We compared a baseline CNN, a ResNet-18 trained from scratch, an ImageNet-pretrained ResNet-18 and a pretrained ResNet-18 trained with AugMix, Gaussian noise and Gaussian blur, under identical conditions and with three seeds, on all of CIFAR-10-C. Depth and pretraining improved clean accuracy (90.3\% $\to$ 96.0\%) but not robustness: each model still lost about 22 points under corruption, and pretraining even made the model collapse to a single class under heavy noise. Corruption-aware augmentation was clearly the most suitable technique: it raised mean corrupted accuracy from 73.6\% to 88.5\%, cut the accuracy lost to 7.0 points, generalized to unseen weather and digital corruptions (+4.4 points, 7 of 8 corruptions improved), and cost only 0.5 points of clean accuracy. An ablation showed that both parts of the augmentation help and are complementary: noise and blur alone recovered most of the gain (+12.2 mCA points) at half of AugMix's training cost, AugMix alone added +8.8, and only the combination was best on every corruption family.
+
+The problem is substantially but not fully solved: the robust model still loses 14 points at the highest severity and only 72\% of glass-blurred images are classified correctly. Techniques likely to close more of the gap include consistency-regularized augmentation, test-time adaptation, and larger pretrained models evaluated at their native resolution.
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

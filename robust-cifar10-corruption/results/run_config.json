@@ -1,0 +1,42 @@
+{
+  "tag": "full",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "pretrained_res": 224,
+  "hp": {
+    "cnn": {
+      "epochs": 30,
+      "lr": 0.05,
+      "wd": 0.0005
+    },
+    "resnet18_scratch": {
+      "epochs": 30,
+      "lr": 0.1,
+      "wd": 0.0005
+    },
+    "resnet18_pretrained": {
+      "epochs": 8,
+      "lr": 0.01,
+      "wd": 0.0005
+    },
+    "resnet18_robust": {
+      "epochs": 8,
+      "lr": 0.01,
+      "wd": 0.0005
+    },
+    "resnet18_augmix_only": {
+      "epochs": 8,
+      "lr": 0.01,
+      "wd": 0.0005
+    },
+    "resnet18_noiseblur_only": {
+      "epochs": 8,
+      "lr": 0.01,
+      "wd": 0.0005
+    }
+  },
+  "device": "Tesla T4"
+}

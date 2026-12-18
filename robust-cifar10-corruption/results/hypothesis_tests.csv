@@ -1,0 +1,5 @@
+test,A,B,subset,mean_diff_pp,seed_std_pp,corruptions_A_better,wilcoxon_p
+H1 mCA,ResNet-18 (scratch),Baseline CNN,all,3.95,1.23,13/15,0.0006
+H2 mCA,ResNet-18 (pretrained),ResNet-18 (scratch),all,1.52,0.81,11/15,0.3028
+H3 seen,Robust ResNet-18,ResNet-18 (pretrained),blur+noise,26.91,1.42,7/7,0.0156
+H4 unseen,Robust ResNet-18,ResNet-18 (pretrained),digital+weather,4.41,0.19,7/8,0.0156
